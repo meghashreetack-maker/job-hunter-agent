@@ -50,6 +50,47 @@ function Score({ value }: { value?: number }) {
   );
 }
 
+function ExtensionPanel({ notify }: { notify: (t: string, err?: boolean) => void }) {
+  const [token, setToken] = useState<string | null>(null);
+  const [shown, setShown] = useState(false);
+  const origin = typeof window !== "undefined" ? window.location.origin : "";
+  async function reveal() {
+    try {
+      const r = await api<{ token: string | null }>("/api/extension-token");
+      if (!r.token) throw new Error("Set AUTH_SECRET in Vercel first");
+      setToken(r.token);
+      setShown(true);
+    } catch (e) {
+      notify((e as Error).message, true);
+    }
+  }
+  const copy = (v: string, what: string) => navigator.clipboard.writeText(v).then(() => notify(`${what} copied`));
+  return (
+    <div className="panel glass">
+      <h2>Chrome extension</h2>
+      <div className="small muted">Paste these into the extension&apos;s Settings.</div>
+      <div className="field" style={{ marginTop: 10 }}>
+        <label>Dashboard URL</label>
+        <div className="row" style={{ flexWrap: "nowrap" }}>
+          <input className="input" readOnly value={origin} style={{ flex: 1, minWidth: 0 }} aria-label="Dashboard URL" />
+          <button className="btn sm" onClick={() => copy(origin, "URL")}>Copy</button>
+        </div>
+      </div>
+      <div className="field" style={{ marginTop: 8 }}>
+        <label>Extension token</label>
+        {shown && token ? (
+          <div className="row" style={{ flexWrap: "nowrap" }}>
+            <input className="input" readOnly type="password" value={token} style={{ flex: 1, minWidth: 0 }} aria-label="Extension token" />
+            <button className="btn sm" onClick={() => copy(token, "Token")}>Copy</button>
+          </div>
+        ) : (
+          <button className="btn sm" onClick={reveal}>Get token</button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function Spinner() {
   return <span className="spinner" aria-hidden />;
 }
@@ -322,6 +363,8 @@ export default function Dashboard() {
                 </div>
               ))}
           </div>
+
+          <ExtensionPanel notify={notify} />
 
           <div className="panel glass">
             <h2>Your CV</h2>

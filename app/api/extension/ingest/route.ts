@@ -18,7 +18,7 @@ interface Body {
 }
 
 export async function POST(req: Request) {
-  if (!extensionAuthorized(req)) return fail("Unauthorized", 401);
+  if (!(await extensionAuthorized(req))) return fail("Unauthorized", 401);
   const body = (await req.json().catch(() => null)) as Body | null;
   if (!body || !BROWSER_SOURCES.includes(body.source) || !Array.isArray(body.jobs)) return fail("Bad payload");
 

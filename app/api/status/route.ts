@@ -10,7 +10,7 @@ export async function GET() {
     integrations: {
       franceTravail: franceTravailConfigured(),
       gmail: gmailConfigured(),
-      extensionToken: Boolean(process.env.EXTENSION_TOKEN),
+      extensionToken: Boolean(process.env.EXTENSION_TOKEN || process.env.AUTH_SECRET),
       cron: Boolean(process.env.CRON_SECRET),
       storage: storageMode,
     },

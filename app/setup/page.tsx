@@ -4,7 +4,7 @@ const VARS: { key: string; alt?: string; label: string; required?: boolean; help
   { key: "DASHBOARD_PASSWORD", label: "Dashboard password", required: true, help: "Any password you choose. Unlocks this dashboard." },
   { key: "AUTH_SECRET", label: "Session secret", required: true, help: "Random string: openssl rand -hex 32" },
   { key: "CRON_SECRET", label: "Cron secret", help: "Random string. Lets Vercel Cron run the twice-daily collection." },
-  { key: "EXTENSION_TOKEN", label: "Extension token", help: "Random string. Paste the same value into the Chrome extension settings." },
+  { key: "EXTENSION_TOKEN", label: "Extension token", help: "Optional — if unset, it is derived from AUTH_SECRET and shown on the dashboard to copy." },
   { key: "FT_CLIENT_ID", label: "France Travail client ID", help: "francetravail.io → your app → API Offres d'emploi." },
   { key: "FT_CLIENT_SECRET", label: "France Travail client secret", help: "Same app as above." },
   { key: "GMAIL_CLIENT_ID", label: "Gmail OAuth client ID", help: "Google Cloud → Gmail API → OAuth client (Desktop)." },

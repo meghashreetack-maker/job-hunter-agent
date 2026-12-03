@@ -2,6 +2,11 @@
 export const SESSION_COOKIE = "jh_session";
 
 export async function sessionToken(): Promise<string> {
+  return deriveToken("job-hunter-session-v1");
+}
+
+/** HMAC of a fixed label with AUTH_SECRET, so extra secrets don't have to be created by hand. */
+export async function deriveToken(label: string): Promise<string> {
   const secret = process.env.AUTH_SECRET || process.env.DASHBOARD_PASSWORD || "dev-secret";
   const key = await crypto.subtle.importKey(
     "raw",
@@ -10,7 +15,7 @@ export async function sessionToken(): Promise<string> {
     false,
     ["sign"],
   );
-  const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode("job-hunter-session-v1"));
+  const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(label));
   return Array.from(new Uint8Array(sig), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
