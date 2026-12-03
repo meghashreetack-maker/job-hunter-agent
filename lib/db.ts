@@ -18,6 +18,7 @@ const K = {
   settings: "jh:settings",
   cv: "jh:cv",
   runs: "jh:runs",
+  gmail: "jh:gmail",
 } as const;
 
 // ---------- local file fallback ----------
@@ -133,4 +134,21 @@ export async function addRun(run: RunLog): Promise<void> {
 export async function listRuns(): Promise<RunLog[]> {
   if (redis) return (await redis.lrange<RunLog>(K.runs, 0, 49)) || [];
   return (await readFileDb()).runs.slice(0, 50);
+}
+
+// ---------- Gmail connection (refresh token from the in-app "Connect Gmail" flow) ----------
+export type GmailLink = { refreshToken: string; email?: string; connectedAt: string };
+export async function getGmailLink(): Promise<GmailLink | null> {
+  if (redis) return (await redis.get<GmailLink>(K.gmail)) ?? null;
+  return ((await readFileDb()) as FileDb & { gmail?: GmailLink }).gmail ?? null;
+}
+export async function saveGmailLink(link: GmailLink | null): Promise<void> {
+  if (redis) {
+    if (link) await redis.set(K.gmail, link);
+    else await redis.del(K.gmail);
+    return;
+  }
+  await mutateFileDb((db) => {
+    (db as FileDb & { gmail?: GmailLink }).gmail = link ?? undefined;
+  });
 }

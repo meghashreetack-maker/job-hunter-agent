@@ -7,6 +7,8 @@ import { SOURCE_LABELS } from "@/lib/types";
 
 type Integrations = {
   gmail: boolean;
+  gmailClient?: boolean;
+  gmailAccount?: string | null;
   extensionToken: boolean;
   cron: boolean;
   storage: "redis" | "file";
@@ -140,6 +142,35 @@ export default function Dashboard({ demo }: { demo?: DemoData } = {}) {
     setToast({ text, err });
     setTimeout(() => setToast(null), 4500);
   }, []);
+
+  useEffect(() => {
+    if (demo) return;
+    const r = new URLSearchParams(location.search).get("gmail");
+    if (!r) return;
+    const msgs: Record<string, [string, boolean]> = {
+      connected: ["Gmail connected — applications will be sent from your account", false],
+      access_denied: ["Gmail connection cancelled", true],
+      "missing-client": ["Add GMAIL_CLIENT_ID and GMAIL_CLIENT_SECRET in Vercel first", true],
+      "send-permission-not-granted": ["Google didn't grant permission to send email — tick the Gmail box and try again", true],
+      "no-refresh-token": ["Google didn't return a long-lived token — remove the app's access at myaccount.google.com/permissions and connect again", true],
+    };
+    const [text, err] = msgs[r] || [`Gmail connection failed (${r})`, true];
+    notify(text, err);
+    history.replaceState(null, "", location.pathname);
+  }, [demo, notify]);
+
+  const disconnectGmail = async () => {
+    setBusy("gmail");
+    try {
+      await api("/api/gmail/disconnect", { method: "POST" });
+      notify("Gmail disconnected");
+      await load();
+    } catch (e) {
+      notify((e as Error).message, true);
+    } finally {
+      setBusy(null);
+    }
+  };
 
   const load = useCallback(async () => {
     if (demo) {
@@ -391,6 +422,28 @@ export default function Dashboard({ demo }: { demo?: DemoData } = {}) {
                   <span className="muted small">{demo && !label.startsWith("CV matching") ? "simulated" : on ? "ready" : "not set"}</span>
                 </div>
               ))}
+            {integrations && !demo && (
+              <div style={{ marginTop: 10 }}>
+                {integrations.gmail ? (
+                  <div className="muted small" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                    <span>Sending as {integrations.gmailAccount || "your Gmail account"}</span>
+                    <span style={{ display: "flex", gap: 6 }}>
+                      <a className="btn" href="/api/gmail/connect">Reconnect</a>
+                      <button className="btn" disabled={busy === "gmail"} onClick={disconnectGmail}>Disconnect</button>
+                    </span>
+                  </div>
+                ) : integrations.gmailClient ? (
+                  <a className="btn primary" style={{ width: "100%", justifyContent: "center", display: "flex" }} href="/api/gmail/connect">
+                    Connect Gmail
+                  </a>
+                ) : (
+                  <div className="muted small">
+                    Gmail needs a Google OAuth client first: add GMAIL_CLIENT_ID and GMAIL_CLIENT_SECRET in Vercel, redeploy, then a
+                    Connect Gmail button appears here.
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           {!demo && <ExtensionPanel notify={notify} />}
@@ -724,7 +777,7 @@ function JobDrawer({
                   ✓ Sent to <b>{job.sent.to}</b> {ago(job.sent.sentAt)}{job.sent.attachedCv ? " with CV attached" : ""}.
                 </div>
               )}
-              {!gmailReady && <div className="confirm-box">Gmail isn&apos;t configured yet — add the GMAIL_* environment variables (see README).</div>}
+              {!gmailReady && <div className="confirm-box">Gmail isn&apos;t connected yet — use Connect Gmail in the Integrations panel.</div>}
               <div className="field">
                 <label>Recruiter / application email</label>
                 <input className="input" type="email" placeholder="recrutement@company.com" value={to} onChange={(e) => setTo(e.target.value)} />

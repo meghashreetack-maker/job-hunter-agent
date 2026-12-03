@@ -38,8 +38,8 @@ Without `DASHBOARD_PASSWORD` the dashboard is open in dev (it refuses to start u
 
 | Variable | Where to get it |
 |---|---|
-| `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET` | Google Cloud Console → enable **Gmail API** → OAuth client type **Desktop app** (add yourself as a test user on the consent screen). |
-| `GMAIL_REFRESH_TOKEN` | `GMAIL_CLIENT_ID=… GMAIL_CLIENT_SECRET=… node scripts/gmail-token.mjs` and approve (scope `gmail.send` only). |
+| `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET` | Google Cloud Console → enable **Gmail API** → OAuth client type **Web application** with authorized redirect URI `https://<your-site>/api/gmail/callback`. Publish the consent screen to **In production** (in Testing mode Google expires the token after 7 days). Redeploy, sign in at `/login`, and click **Connect Gmail** in Integrations. |
+| `GMAIL_REFRESH_TOKEN` | Optional fallback to Connect Gmail: `GMAIL_CLIENT_ID=… GMAIL_CLIENT_SECRET=… node scripts/gmail-token.mjs` (needs a Desktop-type client). |
 | `DASHBOARD_PASSWORD`, `AUTH_SECRET`, `CRON_SECRET`, `EXTENSION_TOKEN` | Generate each with `openssl rand -hex 32`. |
 | `KV_REST_API_URL`, `KV_REST_API_TOKEN` | Added automatically when you connect **Upstash Redis** from the Vercel Marketplace. |
 
