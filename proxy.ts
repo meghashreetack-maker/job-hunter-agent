@@ -9,6 +9,7 @@ export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
   if (
     pathname === "/login" ||
+    pathname === "/demo" ||
     pathname === "/api/login" ||
     pathname.startsWith("/api/cron/") ||
     pathname.startsWith("/api/extension/")

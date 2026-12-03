@@ -23,6 +23,7 @@ export default function Login() {
         <input className="input" type="password" placeholder="Dashboard password" value={pw} onChange={(e) => setPw(e.target.value)} autoFocus aria-label="Password" />
         {err && <div style={{ color: "var(--red)", fontSize: 13 }}>{err}</div>}
         <button className="btn primary" disabled={busy || !pw} style={{ justifyContent: "center" }}>{busy ? "Checking…" : "Unlock"}</button>
+        <a href="/demo" className="btn" style={{ justifyContent: "center" }}>View the live demo →</a>
       </form>
     </main>
   );

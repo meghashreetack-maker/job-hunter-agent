@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Job, JobStatus, RunLog, Settings, Source } from "@/lib/types";
+import type { DemoData } from "@/lib/demo";
 import { SOURCE_LABELS } from "@/lib/types";
 
 type Integrations = {
@@ -50,6 +51,29 @@ function Score({ value }: { value?: number }) {
   );
 }
 
+/** Clipboard copy that never throws: falls back to execCommand when the Clipboard API is blocked. */
+async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand("copy");
+      ta.remove();
+      return ok;
+    } catch {
+      return false;
+    }
+  }
+}
+
 function ExtensionPanel({ notify }: { notify: (t: string, err?: boolean) => void }) {
   const [token, setToken] = useState<string | null>(null);
   const [shown, setShown] = useState(false);
@@ -64,7 +88,8 @@ function ExtensionPanel({ notify }: { notify: (t: string, err?: boolean) => void
       notify((e as Error).message, true);
     }
   }
-  const copy = (v: string, what: string) => navigator.clipboard.writeText(v).then(() => notify(`${what} copied`));
+  const copy = (v: string, what: string) =>
+    copyText(v).then((ok) => notify(ok ? `${what} copied` : "Your browser blocked copying — select the text and press Cmd+C", !ok));
   return (
     <div className="panel glass">
       <h2>Chrome extension</h2>
@@ -95,8 +120,10 @@ function Spinner() {
   return <span className="spinner" aria-hidden />;
 }
 
-export default function Dashboard() {
-  const [jobs, setJobs] = useState<Job[]>([]);
+const DEMO_MSG = "Demo mode is read-only — this is sample data";
+
+export default function Dashboard({ demo }: { demo?: DemoData } = {}) {
+  const [jobs, setJobs] = useState<Job[]>(demo?.jobs ?? []);
   const [integrations, setIntegrations] = useState<Integrations | null>(null);
   const [runs, setRuns] = useState<RunLog[]>([]);
   const [settings, setSettings] = useState<Settings | null>(null);
@@ -120,6 +147,14 @@ export default function Dashboard() {
   }, []);
 
   const load = useCallback(async () => {
+    if (demo) {
+      setIntegrations({ franceTravail: true, gmail: true, extensionToken: true, cron: true, storage: "redis" });
+      setRuns(demo.runs);
+      setSettings(demo.settings);
+      setCv(demo.cv);
+      setLoading(false);
+      return;
+    }
     try {
       const [j, s, st, c] = await Promise.all([
         api<{ jobs: Job[] }>("/api/jobs"),
@@ -137,10 +172,11 @@ export default function Dashboard() {
     } finally {
       setLoading(false);
     }
-  }, [notify]);
+  }, [notify, demo]);
 
   useEffect(() => {
     load();
+    if (demo) return;
     const t = setInterval(load, 60_000);
     return () => clearInterval(t);
   }, [load]);
@@ -148,6 +184,7 @@ export default function Dashboard() {
   const replaceJob = (job: Job) => setJobs((prev) => prev.map((j) => (j.id === job.id ? job : j)));
 
   async function action(name: string, fn: () => Promise<void>) {
+    if (demo) return notify(DEMO_MSG);
     setBusy(name);
     try {
       await fn();
@@ -187,6 +224,7 @@ export default function Dashboard() {
     });
 
   const logout = async () => {
+    if (demo) return void (location.href = "/login");
     await fetch("/api/logout", { method: "POST" });
     location.href = "/login";
   };
@@ -220,6 +258,18 @@ export default function Dashboard() {
 
   return (
     <main className="shell">
+      {demo && (
+        <div className="glass demo-banner">
+          <span>
+            <b>Live demo</b> — a fictional CV and 10 sample postings, scored by the app&apos;s real matcher. Click any job to see its fit
+            analysis, cover letter and CV tips. Read-only: nothing is saved or sent.
+          </span>
+          <span className="row">
+            <a className="btn sm" href="https://github.com/meghashreetack-maker/job-hunter-agent" target="_blank" rel="noopener noreferrer">Source code ↗</a>
+            <a className="btn sm" href="/login">Owner login</a>
+          </span>
+        </div>
+      )}
       <header className="topbar glass">
         <div className="brand">
           <div className="brand-logo">🔎</div>
@@ -251,7 +301,7 @@ export default function Dashboard() {
               e.target.value = "";
             }}
           />
-          <button className="btn" onClick={() => setShowSettings(true)}>⚙ Settings</button>
+          <button className="btn" onClick={() => (demo ? notify(DEMO_MSG) : setShowSettings(true))}>⚙ Settings</button>
           <button className="btn" onClick={logout} title="Log out">⎋</button>
         </div>
       </header>
@@ -359,12 +409,12 @@ export default function Dashboard() {
               ).map(([label, on]) => (
                 <div className="integ" key={label}>
                   <span><span className={`dot ${on ? "on" : "off"}`} />{label}</span>
-                  <span className="muted small">{on ? "ready" : "not set"}</span>
+                  <span className="muted small">{demo && !label.startsWith("CV matching") ? "simulated" : on ? "ready" : "not set"}</span>
                 </div>
               ))}
           </div>
 
-          <ExtensionPanel notify={notify} />
+          {!demo && <ExtensionPanel notify={notify} />}
 
           <div className="panel glass">
             <h2>Your CV</h2>
@@ -415,6 +465,7 @@ export default function Dashboard() {
           onClose={() => setSelected(null)}
           onUpdate={replaceJob}
           notify={notify}
+          demo={demo ? { letter: demo.letters[current.id], cv: demo.cvTips[current.id] } : undefined}
         />
       )}
       {showSettings && settings && (
@@ -445,7 +496,9 @@ function JobDrawer({
   onClose,
   onUpdate,
   notify,
+  demo,
 }: {
+  demo?: { letter?: import("@/lib/types").CoverLetter; cv?: import("@/lib/types").CvSuggestions };
   job: Job;
   hasCv: boolean;
   cvAttachable: boolean;
@@ -477,6 +530,23 @@ function JobDrawer({
 
   const id = encodeURIComponent(job.id);
   async function run(name: string, url: string, init: RequestInit, done?: (j: Job) => void) {
+    if (demo) {
+      if (name === "status") {
+        const next = { ...job, status: JSON.parse(String(init.body)).status as JobStatus };
+        onUpdate(next);
+      } else if (name === "letter" && demo.letter) {
+        onUpdate({ ...job, coverLetter: { ...demo.letter, generatedAt: new Date().toISOString() } });
+        notify("Letter built from the sample CV — in the real app you edit and send it");
+      } else if (name === "cv" && demo.cv) {
+        onUpdate({ ...job, cvSuggestions: demo.cv });
+      } else if (name === "send") {
+        setConfirming(false);
+        notify("Sending is disabled in the demo — the real app sends via your Gmail after this confirmation");
+      } else {
+        notify(DEMO_MSG);
+      }
+      return;
+    }
     setBusy(name);
     try {
       const r = await api<{ job: Job }>(url, init);
@@ -634,7 +704,7 @@ function JobDrawer({
                   </div>
                   <div className="row">
                     <button className="btn" onClick={saveDraft} disabled={!!busy}>{busy === "save" ? <Spinner /> : "💾"} Save draft</button>
-                    <button className="btn" onClick={() => navigator.clipboard.writeText(body).then(() => notify("Copied"))}>Copy</button>
+                    <button className="btn" onClick={() => copyText(body).then((ok) => notify(ok ? "Copied" : "Your browser blocked copying — select the text and press Cmd+C", !ok))}>Copy</button>
                     <button className="btn primary" onClick={() => setTab("send")}>Continue to send →</button>
                   </div>
                 </div>
