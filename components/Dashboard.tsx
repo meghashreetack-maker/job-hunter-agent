@@ -18,10 +18,6 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
     ...init,
     headers: init?.body instanceof FormData ? init.headers : { "Content-Type": "application/json", ...(init?.headers || {}) },
   });
-  if (res.status === 401) {
-    location.href = "/login";
-    throw new Error("Session expired");
-  }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
   return data as T;
