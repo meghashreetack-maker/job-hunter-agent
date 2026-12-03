@@ -5,9 +5,8 @@ const VARS: { key: string; alt?: string; label: string; required?: boolean; help
   { key: "AUTH_SECRET", label: "Session secret", required: true, help: "Random string: openssl rand -hex 32" },
   { key: "CRON_SECRET", label: "Cron secret", help: "Random string. Lets Vercel Cron run the twice-daily collection." },
   { key: "EXTENSION_TOKEN", label: "Extension token", help: "Optional — if unset, it is derived from AUTH_SECRET and shown on the dashboard to copy." },
-  { key: "GMAIL_CLIENT_ID", label: "Gmail OAuth client ID", help: "Google Cloud → Gmail API → OAuth client (Desktop)." },
+  { key: "GMAIL_CLIENT_ID", label: "Gmail OAuth client ID", help: "Google Cloud → Gmail API → OAuth client (Web application), redirect URI <your-site>/api/gmail/callback. Then click Connect Gmail on the dashboard." },
   { key: "GMAIL_CLIENT_SECRET", label: "Gmail OAuth client secret", help: "Same client as above." },
-  { key: "GMAIL_REFRESH_TOKEN", label: "Gmail refresh token", help: "Run node scripts/gmail-token.mjs locally." },
   { key: "KV_REST_API_URL", alt: "UPSTASH_REDIS_REST_URL", label: "Upstash Redis", help: "Vercel → Storage → Upstash Redis → Connect (added automatically)." },
 ];
 

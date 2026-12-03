@@ -1,26 +1,46 @@
 import "server-only";
+import { getGmailLink } from "./db";
 
 /**
  * Sends email through the Gmail API using an OAuth2 refresh token (scope:
- * https://www.googleapis.com/auth/gmail.send). See README for how to obtain one.
+ * https://www.googleapis.com/auth/gmail.send). The refresh token comes from the
+ * dashboard's "Connect Gmail" button (stored in Redis) or, as a fallback, from
+ * the GMAIL_REFRESH_TOKEN env var.
  */
-export function gmailConfigured() {
-  return Boolean(process.env.GMAIL_CLIENT_ID && process.env.GMAIL_CLIENT_SECRET && process.env.GMAIL_REFRESH_TOKEN);
+export const GMAIL_SCOPE = "https://www.googleapis.com/auth/gmail.send";
+
+/** OAuth client (GMAIL_CLIENT_ID / GMAIL_CLIENT_SECRET) is present, so the Connect button can work. */
+export function gmailClientConfigured() {
+  return Boolean(process.env.GMAIL_CLIENT_ID && process.env.GMAIL_CLIENT_SECRET);
+}
+
+async function refreshToken(): Promise<string | null> {
+  return (await getGmailLink().catch(() => null))?.refreshToken || process.env.GMAIL_REFRESH_TOKEN || null;
+}
+
+export async function gmailConfigured() {
+  return gmailClientConfigured() && Boolean(await refreshToken());
 }
 
 async function accessToken(): Promise<string> {
+  const rt = await refreshToken();
+  if (!rt) throw new Error("Gmail is not connected yet — use Connect Gmail on the dashboard");
   const res = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({
       client_id: process.env.GMAIL_CLIENT_ID!,
       client_secret: process.env.GMAIL_CLIENT_SECRET!,
-      refresh_token: process.env.GMAIL_REFRESH_TOKEN!,
+      refresh_token: rt,
       grant_type: "refresh_token",
     }),
     cache: "no-store",
   });
-  if (!res.ok) throw new Error(`Gmail OAuth2 refresh failed: ${res.status} ${await res.text()}`);
+  if (!res.ok) {
+    const t = await res.text();
+    if (t.includes("invalid_grant")) throw new Error("Gmail access expired or was revoked — click Connect Gmail again on the dashboard");
+    throw new Error(`Gmail OAuth2 refresh failed: ${res.status} ${t}`);
+  }
   return ((await res.json()) as { access_token: string }).access_token;
 }
 
@@ -37,7 +57,7 @@ export interface OutgoingEmail {
 }
 
 export async function sendGmail(mail: OutgoingEmail): Promise<{ id: string }> {
-  if (!gmailConfigured()) throw new Error("Gmail is not configured (GMAIL_CLIENT_ID / SECRET / REFRESH_TOKEN)");
+  if (!gmailClientConfigured()) throw new Error("Gmail is not configured (GMAIL_CLIENT_ID / GMAIL_CLIENT_SECRET)");
   if (!EMAIL_RE.test(mail.to)) throw new Error(`Invalid recipient address: ${mail.to}`);
   const from = process.env.GMAIL_FROM; // optional "Name <addr>"; Gmail uses the authenticated account otherwise
   const boundary = `jh_${Date.now().toString(36)}`;
