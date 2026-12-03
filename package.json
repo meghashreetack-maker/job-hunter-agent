@@ -1,0 +1,29 @@
+{
+  "name": "job-hunter-agent",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Job Hunter Agent for Meghashree Tack — collects, grades and applies to jobs",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint",
+    "zip-extension": "cd extension && zip -r ../job-hunter-extension.zip . -x '*.DS_Store'"
+  },
+  "dependencies": {
+    "@google/genai": "^3.7.0",
+    "@upstash/redis": "^1.41.1",
+    "mammoth": "^1.13.0",
+    "next": "^16.5.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "server-only": "^0.0.1",
+    "unpdf": "^2.2.3"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "^7.0.2"
+  }
+}

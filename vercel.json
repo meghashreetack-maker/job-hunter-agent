@@ -1,0 +1,9 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs",
+  "regions": ["cdg1"],
+  "crons": [
+    { "path": "/api/cron/collect?slot=morning", "schedule": "30 6 * * *" },
+    { "path": "/api/cron/collect?slot=evening", "schedule": "30 16 * * *" }
+  ]
+}

@@ -1,0 +1,17 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Job Hunter Bridge — Settings</title><link rel="stylesheet" href="style.css"></head>
+<body><div class="wrap" style="max-width:520px;margin:30px auto">
+  <h1>Job Hunter Bridge — Settings</h1>
+  <div class="sub">Keywords, location and enabled sources come from the dashboard's Settings panel.</div>
+  <div class="card">
+    <label>Dashboard URL</label><input id="dashboardUrl" placeholder="https://your-app.vercel.app">
+    <label>Extension token (same value as EXTENSION_TOKEN on the server)</label><input id="token" type="password">
+    <label>Daily run times (24h, comma-separated)</label><input id="times" placeholder="08:30, 18:30">
+    <label>Full descriptions to fetch per source &amp; keyword (0–15)</label><input id="enrich" type="number" min="0" max="15">
+    <label>Max keywords per run (each opens one tab per source)</label><input id="maxKeywords" type="number" min="1" max="6">
+    <button id="save">Save &amp; reschedule</button>
+    <button id="test" class="ghost">Test connection</button>
+    <div class="status" id="msg" style="margin-top:10px"></div>
+  </div>
+  <p class="muted">Stay logged in to each board in this Chrome profile. Scheduled runs only happen while Chrome is open.
+  If a site shows a bot check, the run skips it and reports "blocked" — open the site yourself once and retry.</p>
+</div><script src="options.js"></script></body></html>

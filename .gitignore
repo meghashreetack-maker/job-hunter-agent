@@ -1,0 +1,11 @@
+node_modules/
+.next/
+out/
+.data/
+.env
+.env*.local
+.vercel
+*.tsbuildinfo
+next-env.d.ts
+job-hunter-extension.zip
+.DS_Store
