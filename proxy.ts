@@ -18,9 +18,12 @@ export async function proxy(req: NextRequest) {
 
   if (!process.env.DASHBOARD_PASSWORD) {
     if (process.env.NODE_ENV === "production") {
-      return new NextResponse("DASHBOARD_PASSWORD is not set — refusing to serve an unprotected dashboard.", {
-        status: 503,
-      });
+      if (pathname.startsWith("/api/")) {
+        return NextResponse.json({ error: "DASHBOARD_PASSWORD is not set — dashboard locked" }, { status: 503 });
+      }
+      const url = req.nextUrl.clone();
+      url.pathname = "/setup";
+      return NextResponse.rewrite(url, { status: 503 });
     }
     return NextResponse.next(); // local dev without a password
   }
