@@ -69,8 +69,8 @@ const RAW: (RawJob & { hoursAgo: number })[] = [
     description: "Vous gérez le recrutement des équipes magasins de la région : sourcing, approche directe, entretiens, relation avec les managers opérationnels et suivi des indicateurs. Première expérience en recrutement (stage ou alternance acceptés). Permis B. Maîtrise d'un ATS appréciée.",
   },
   {
-    source: "francetravail", hoursAgo: 26, title: "Assistant ressources humaines (H/F)", company: "Clinique Saint-Roch (demo)", location: "75 - Paris 12e", contract: "CDD",
-    url: "https://candidat.francetravail.fr/offres/recherche?motsCles=assistant+ressources+humaines",
+    source: "meteojob", hoursAgo: 26, title: "Assistant ressources humaines (H/F)", company: "Clinique Saint-Roch (demo)", location: "75 - Paris 12e", contract: "CDD",
+    url: "https://www.meteojob.com/jobsearch/offers?what=assistant+ressources+humaines",
     description: "Rattaché(e) à la DRH, vous assurez la gestion administrative du personnel (contrats, DPAE, mutuelle), la préparation des éléments de paie et le suivi de la formation. Vous participez ponctuellement au recrutement. Expérience de 2 ans minimum en administration du personnel. Connaissance du droit social et de la paie indispensable.",
   },
   {
@@ -127,7 +127,7 @@ export async function buildDemo(): Promise<DemoData> {
     { id: "d1", at: iso(2), trigger: "extension", source: "wttj", found: 18, added: 2, ok: true },
     { id: "d2", at: iso(2.1), trigger: "extension", source: "linkedin", found: 25, added: 2, ok: true },
     { id: "d3", at: iso(2.2), trigger: "extension", source: "indeed", found: 22, added: 2, ok: true },
-    { id: "d4", at: iso(6), trigger: "cron", source: "francetravail", found: 41, added: 1, ok: true },
+    { id: "d4", at: iso(2.3), trigger: "extension", source: "hellowork", found: 16, added: 2, ok: true },
     { id: "d5", at: iso(6), trigger: "cron", source: "grading", found: 0, added: 0, graded: jobs.length, ok: true, message: "0 errors, 0 still pending" },
   ];
 

@@ -1,6 +1,5 @@
 import "server-only";
 import { addRun, deleteJobs, getCv, getSettings, listJobs, saveJobs, updateJob } from "./db";
-import { searchFranceTravail, franceTravailConfigured } from "./francetravail";
 import { gradeJob } from "./matcher";
 import { dedupeKey, normalize } from "./normalize";
 import { Job, RawJob, RunLog, Source } from "./types";
@@ -77,26 +76,6 @@ export async function prune(days = 45) {
   );
   await deleteJobs(stale.map((j) => j.id));
   return stale.length;
-}
-
-export async function runFranceTravail(trigger: RunLog["trigger"]) {
-  const settings = await getSettings();
-  const log: RunLog = { id: runId(), at: new Date().toISOString(), trigger, source: "francetravail", found: 0, added: 0, ok: true };
-  if (!settings.sources.francetravail) {
-    log.message = "Disabled in settings";
-  } else if (!franceTravailConfigured()) {
-    log.ok = false;
-    log.message = "FT_CLIENT_ID / FT_CLIENT_SECRET missing";
-  } else {
-    try {
-      Object.assign(log, await ingest(await searchFranceTravail(settings)));
-    } catch (e) {
-      log.ok = false;
-      log.message = (e as Error).message.slice(0, 500);
-    }
-  }
-  await addRun(log);
-  return log;
 }
 
 export async function logRun(trigger: RunLog["trigger"], source: Source | "grading" | "all", data: Partial<RunLog>) {

@@ -1,4 +1,4 @@
-export type Source = "wttj" | "indeed" | "hellowork" | "meteojob" | "linkedin" | "francetravail";
+export type Source = "wttj" | "indeed" | "hellowork" | "meteojob" | "linkedin";
 
 export const SOURCE_LABELS: Record<Source, string> = {
   wttj: "Welcome to the Jungle",
@@ -6,7 +6,6 @@ export const SOURCE_LABELS: Record<Source, string> = {
   hellowork: "HelloWork",
   meteojob: "Meteojob",
   linkedin: "LinkedIn",
-  francetravail: "France Travail",
 };
 
 export type JobStatus = "new" | "shortlisted" | "applied" | "dismissed";
@@ -87,7 +86,6 @@ export interface RawJob {
 export interface Settings {
   keywords: string[];
   location: string; // free text for browser sources, e.g. "Paris"
-  ftDepartement: string; // France Travail département code, e.g. "75" ("" = all France)
   publishedWithinDays: 1 | 3 | 7 | 14 | 31;
   sources: Record<Source, boolean>;
   scoreThreshold: number; // highlight + auto-shortlist at or above
@@ -98,7 +96,6 @@ export interface Settings {
 export const DEFAULT_SETTINGS: Settings = {
   keywords: ["talent acquisition", "chargé de recrutement", "employer branding"],
   location: "Paris",
-  ftDepartement: "",
   publishedWithinDays: 3,
   sources: {
     wttj: true,
@@ -106,7 +103,6 @@ export const DEFAULT_SETTINGS: Settings = {
     hellowork: true,
     meteojob: true,
     linkedin: true,
-    francetravail: true,
   },
   scoreThreshold: 7,
   maxPerSource: 40,

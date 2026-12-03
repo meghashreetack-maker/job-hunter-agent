@@ -95,7 +95,13 @@ export async function deleteJobs(ids: string[]): Promise<void> {
 // ---------- settings ----------
 export async function getSettings(): Promise<Settings> {
   const s = redis ? await redis.get<Settings>(K.settings) : (await readFileDb()).settings;
-  return { ...DEFAULT_SETTINGS, ...(s || {}), sources: { ...DEFAULT_SETTINGS.sources, ...(s?.sources || {}) } };
+  const sources = { ...DEFAULT_SETTINGS.sources };
+  for (const k of Object.keys(sources) as (keyof typeof sources)[]) {
+    if (typeof s?.sources?.[k] === "boolean") sources[k] = s.sources[k];
+  }
+  const merged = { ...DEFAULT_SETTINGS, ...(s || {}), sources };
+  delete (merged as Record<string, unknown>).ftDepartement; // legacy France Travail setting
+  return merged;
 }
 export async function saveSettings(s: Settings): Promise<void> {
   if (redis) await redis.set(K.settings, s);

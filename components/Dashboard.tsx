@@ -6,7 +6,6 @@ import type { DemoData } from "@/lib/demo";
 import { SOURCE_LABELS } from "@/lib/types";
 
 type Integrations = {
-  franceTravail: boolean;
   gmail: boolean;
   extensionToken: boolean;
   cron: boolean;
@@ -148,7 +147,7 @@ export default function Dashboard({ demo }: { demo?: DemoData } = {}) {
 
   const load = useCallback(async () => {
     if (demo) {
-      setIntegrations({ franceTravail: true, gmail: true, extensionToken: true, cron: true, storage: "redis" });
+      setIntegrations({ gmail: true, extensionToken: true, cron: true, storage: "redis" });
       setRuns(demo.runs);
       setSettings(demo.settings);
       setCv(demo.cv);
@@ -194,18 +193,6 @@ export default function Dashboard({ demo }: { demo?: DemoData } = {}) {
       setBusy(null);
     }
   }
-
-  const collect = () =>
-    action("collect", async () => {
-      const r = await api<{ franceTravail: RunLog; grading: { graded: number } }>("/api/collect", { method: "POST" });
-      notify(
-        r.franceTravail.ok
-          ? `France Travail: ${r.franceTravail.added} new of ${r.franceTravail.found} · ${r.grading.graded} graded`
-          : `France Travail: ${r.franceTravail.message}`,
-        !r.franceTravail.ok,
-      );
-      await load();
-    });
 
   const gradeAll = () =>
     action("grade", async () => {
@@ -277,14 +264,11 @@ export default function Dashboard({ demo }: { demo?: DemoData } = {}) {
             <h1>
               Job Hunter Agent <span>for Meghashree Tack</span>
             </h1>
-            <p>WTTJ · Indeed · HelloWork · Meteojob · LinkedIn · France Travail — collected twice daily, graded against your CV</p>
+            <p>WTTJ · Indeed · HelloWork · Meteojob · LinkedIn — collected twice daily, graded against your CV</p>
           </div>
         </div>
         <div className="actions">
-          <button className="btn primary" onClick={collect} disabled={!!busy}>
-            {busy === "collect" ? <Spinner /> : "⟳"} Collect now
-          </button>
-          <button className="btn" onClick={gradeAll} disabled={!!busy || !cv}>
+          <button className="btn primary" onClick={gradeAll} disabled={!!busy || !cv}>
             {busy === "grade" ? <Spinner /> : "✦"} Grade pending ({stats.pending})
           </button>
           <button className="btn" onClick={() => fileRef.current?.click()} disabled={!!busy}>
@@ -355,7 +339,7 @@ export default function Dashboard({ demo }: { demo?: DemoData } = {}) {
                 {jobs.length === 0 ? (
                   <>
                     <div style={{ fontSize: 34 }}>🛰️</div>
-                    <p>No listings yet. Click <b>Collect now</b> for France Travail, or run the Chrome extension for the other boards.</p>
+                    <p>No listings yet. Run the Chrome extension (or wait for its twice-daily run) to collect listings from the job boards.</p>
                   </>
                 ) : (
                   "No listings match these filters."
@@ -400,7 +384,6 @@ export default function Dashboard({ demo }: { demo?: DemoData } = {}) {
               (
                 [
                   ["CV matching (built-in, no AI)", true],
-                  ["France Travail API (OAuth2)", integrations.franceTravail],
                   ["Gmail sending", integrations.gmail],
                   ["Chrome extension token", integrations.extensionToken],
                   ["Twice-daily cron", integrations.cron],
@@ -848,10 +831,6 @@ function SettingsModal({
           <div className="field" style={{ flex: 1 }}>
             <label>Location (browser boards)</label>
             <input className="input" value={s.location} onChange={(e) => setS({ ...s, location: e.target.value })} />
-          </div>
-          <div className="field" style={{ width: 150 }}>
-            <label>France Travail dépt.</label>
-            <input className="input" placeholder="e.g. 75 (blank = all)" value={s.ftDepartement} onChange={(e) => setS({ ...s, ftDepartement: e.target.value })} />
           </div>
         </div>
         <div className="row">

@@ -16,7 +16,6 @@ export async function PUT(req: Request) {
     const next: Settings = {
       keywords: Array.isArray(b.keywords) ? b.keywords.map((k) => String(k).trim()).filter(Boolean).slice(0, 10) : cur.keywords,
       location: typeof b.location === "string" ? b.location.trim() : cur.location,
-      ftDepartement: typeof b.ftDepartement === "string" ? b.ftDepartement.trim().slice(0, 3) : cur.ftDepartement,
       publishedWithinDays: days,
       sources: { ...cur.sources, ...(b.sources || {}) },
       scoreThreshold: Math.min(10, Math.max(1, Number(b.scoreThreshold ?? cur.scoreThreshold))),
