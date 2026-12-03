@@ -1,5 +1,5 @@
 import { updateJob } from "@/lib/db";
-import { gradeJob } from "@/lib/gemini";
+import { gradeJob } from "@/lib/matcher";
 import { guard } from "@/lib/http";
 import { jobContext } from "@/lib/jobctx";
 

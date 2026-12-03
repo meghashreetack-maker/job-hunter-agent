@@ -18,7 +18,7 @@ export interface Grade {
   gaps: string[];
   recommendation: "apply" | "consider" | "skip";
   gradedAt: string;
-  model: string;
+  model: string; // matcher version
 }
 
 export interface CoverLetter {

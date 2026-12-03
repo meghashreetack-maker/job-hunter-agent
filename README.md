@@ -1,6 +1,6 @@
 # Job Hunter Agent for Meghashree Tack
 
-A personal job-search agent. Twice a day it collects listings from **Welcome to the Jungle, Indeed, HelloWork, Meteojob, LinkedIn** and the **France Travail Offres d'emploi v2 API**, grades each one **1–10 against your CV with Gemini**, and, **only when you approve**, drafts a tailored cover letter, suggests CV edits and sends the application from your Gmail.
+A personal job-search agent. Twice a day it collects listings from **Welcome to the Jungle, Indeed, HelloWork, Meteojob, LinkedIn** and the **France Travail Offres d'emploi v2 API**, grades each one **1–10 against your CV** with a built-in rule-based matcher (no AI, no API key), and, **only when you approve**, builds a tailored cover letter, suggests CV edits and sends the application from your Gmail.
 
 ```
  ┌──────────────── Chrome (your logged-in session) ────────────────┐
@@ -10,7 +10,7 @@ A personal job-search agent. Twice a day it collects listings from **Welcome to 
  └──────────────────────────────────────────────────────────────────┘  │ (Bearer EXTENSION_TOKEN)
                                                                        ▼
  Vercel Cron 06:30 / 16:30 UTC ──► /api/cron/collect ──► Next.js app on Vercel ◄──► Upstash Redis
-                                   France Travail OAuth2      │  Gemini: grade · letter · CV tips
+                                   France Travail OAuth2      │  Matcher: grade · letter · CV tips
                                                               │  Gmail API: send (after approval)
                                                               ▼
                                           Dark glassmorphism dashboard (password protected)
@@ -39,7 +39,6 @@ Without `DASHBOARD_PASSWORD` the dashboard is open in dev (it refuses to start u
 
 | Variable | Where to get it |
 |---|---|
-| `GEMINI_API_KEY` | <https://aistudio.google.com/apikey>. `GEMINI_MODEL` defaults to `gemini-2.5-flash`. |
 | `FT_CLIENT_ID`, `FT_CLIENT_SECRET` | <https://francetravail.io> → *Mes applications* → create an app → subscribe it to **API Offres d'emploi**. |
 | `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET` | Google Cloud Console → enable **Gmail API** → OAuth client type **Desktop app** (add yourself as a test user on the consent screen). |
 | `GMAIL_REFRESH_TOKEN` | `GMAIL_CLIENT_ID=… GMAIL_CLIENT_SECRET=… node scripts/gmail-token.mjs` and approve (scope `gmail.send` only). |
@@ -65,10 +64,23 @@ gh repo create job-hunter-agent --private --source . --push
 
 Then on Vercel: **Add New → Project → import the repo** (framework auto-detected), add the env vars above, and connect **Upstash Redis** under *Storage*. The two crons in `vercel.json` (06:30 and 16:30 UTC ≈ 07:30/17:30 Paris in winter) are registered on deploy. On the Hobby plan each cron fires once a day within its hour, which is why there are two entries.
 
+## How grading works (no AI)
+
+`lib/matcher.ts` scores each posting from 1 to 10:
+
+| Signal | Weight |
+|---|---|
+| Skills the posting asks for that appear in your CV (≈50 HR, business, tool and language skills, FR + EN) | 45% |
+| Overlap between the posting's most frequent words and your CV | 25% |
+| Job title vs your search keywords | 20% |
+| Location vs your Settings location | 10% |
+
+Then −1.5 to −2.5 if the posting asks for 3+/5+ years and your CV reads as early-career, −1 for senior titles, +0.5 for internships/alternance. Every grade lists the matched and missing skills, so you can see why. Add skills for your field to the `SKILLS` list in `lib/matcher.ts`.
+
 ## Using it
 
 1. Upload your CV (PDF or .docx) → every new listing is graded automatically; scores ≥ the threshold are auto-shortlisted.
-2. Open a job → **Fit analysis** (strengths/gaps) → **Cover letter** (Gemini drafts in the posting's language; edit freely) → **CV updates** (targeted edits + missing ATS keywords).
+2. Open a job → **Fit analysis** (strengths/gaps) → **Cover letter** (built from a template in the posting's language, quoting the most relevant lines of your CV; fill in the one [bracketed] sentence about the company) → **CV updates** (targeted edits + missing ATS keywords).
 3. **Approve & send** → enter the recruiter email → **Review & approve…** → confirm. The server refuses any send without that explicit approval, and won't send twice for the same job unless you confirm a re-send.
 
 ## Layout
@@ -76,7 +88,7 @@ Then on Vercel: **Add New → Project → import the repo** (framework auto-dete
 ```
 app/                 Next.js App Router (dashboard, login, API routes)
 components/          Dashboard UI
-lib/                 storage, France Travail, Gemini, Gmail, CV parsing, pipeline
+lib/                 storage, France Travail, matcher, Gmail, CV parsing, pipeline
 proxy.ts             password protection (Next 16 "proxy", formerly middleware)
 extension/           Chrome MV3 bridge (background service worker + on-demand content script)
 scripts/             Gmail refresh-token helper

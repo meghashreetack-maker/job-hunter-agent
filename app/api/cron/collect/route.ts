@@ -11,7 +11,7 @@ export async function GET(req: Request) {
   if (!secret || !safeEqual(bearer(req), secret)) return fail("Unauthorized", 401);
   return guard(async () => {
     const ft = await runFranceTravail("cron");
-    const g = await gradePending(40);
+    const g = await gradePending();
     const pruned = await prune();
     await logRun("cron", "grading", { graded: g.graded, ok: g.errors === 0, message: `${g.errors} errors, ${g.remaining} still pending, ${pruned} pruned` });
     return { franceTravail: ft, grading: g, pruned };

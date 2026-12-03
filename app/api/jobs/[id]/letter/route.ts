@@ -1,5 +1,5 @@
 import { updateJob } from "@/lib/db";
-import { writeCoverLetter } from "@/lib/gemini";
+import { writeCoverLetter } from "@/lib/matcher";
 import { guard } from "@/lib/http";
 import { jobContext } from "@/lib/jobctx";
 

@@ -5,7 +5,6 @@ const VARS: { key: string; alt?: string; label: string; required?: boolean; help
   { key: "AUTH_SECRET", label: "Session secret", required: true, help: "Random string: openssl rand -hex 32" },
   { key: "CRON_SECRET", label: "Cron secret", help: "Random string. Lets Vercel Cron run the twice-daily collection." },
   { key: "EXTENSION_TOKEN", label: "Extension token", help: "Random string. Paste the same value into the Chrome extension settings." },
-  { key: "GEMINI_API_KEY", label: "Gemini API key", help: "aistudio.google.com/apikey — grades jobs and writes letters." },
   { key: "FT_CLIENT_ID", label: "France Travail client ID", help: "francetravail.io → your app → API Offres d'emploi." },
   { key: "FT_CLIENT_SECRET", label: "France Travail client secret", help: "Same app as above." },
   { key: "GMAIL_CLIENT_ID", label: "Gmail OAuth client ID", help: "Google Cloud → Gmail API → OAuth client (Desktop)." },

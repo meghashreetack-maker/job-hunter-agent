@@ -30,7 +30,7 @@ export async function POST(req: Request) {
       ok: body.status !== "blocked" && body.status !== "error",
       message: body.message?.slice(0, 300),
     });
-    if (res.added) after(() => gradePending(25).then(() => undefined));
+    if (res.added) after(() => gradePending().then(() => undefined));
     return res;
   });
 }

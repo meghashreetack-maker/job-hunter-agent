@@ -1,7 +1,7 @@
 import "server-only";
 import { addRun, deleteJobs, getCv, getSettings, listJobs, saveJobs, updateJob } from "./db";
 import { searchFranceTravail, franceTravailConfigured } from "./francetravail";
-import { gradeJob, geminiConfigured } from "./gemini";
+import { gradeJob } from "./matcher";
 import { dedupeKey, normalize } from "./normalize";
 import { Job, RawJob, RunLog, Source } from "./types";
 
@@ -36,9 +36,8 @@ export async function ingest(raw: RawJob[]): Promise<{ found: number; added: num
   return { found: raw.length, added };
 }
 
-/** Grade ungraded jobs with Gemini, newest first. */
-export async function gradePending(limit = 20, concurrency = 3): Promise<{ graded: number; errors: number; remaining: number }> {
-  if (!geminiConfigured()) return { graded: 0, errors: 0, remaining: 0 };
+/** Grade ungraded jobs against the CV (rule-based, instant), newest first. */
+export async function gradePending(limit = 500, concurrency = 10): Promise<{ graded: number; errors: number; remaining: number }> {
   const cv = await getCv();
   if (!cv) return { graded: 0, errors: 0, remaining: 0 };
   const settings = await getSettings();

@@ -5,7 +5,6 @@ import type { Job, JobStatus, RunLog, Settings, Source } from "@/lib/types";
 import { SOURCE_LABELS } from "@/lib/types";
 
 type Integrations = {
-  gemini: boolean;
   franceTravail: boolean;
   gmail: boolean;
   extensionToken: boolean;
@@ -187,7 +186,7 @@ export default function Dashboard() {
             <h1>
               Job Hunter Agent <span>for Meghashree Tack</span>
             </h1>
-            <p>WTTJ · Indeed · HelloWork · Meteojob · LinkedIn · France Travail — collected twice daily, graded by Gemini</p>
+            <p>WTTJ · Indeed · HelloWork · Meteojob · LinkedIn · France Travail — collected twice daily, graded against your CV</p>
           </div>
         </div>
         <div className="actions">
@@ -221,7 +220,7 @@ export default function Dashboard() {
           ["Listings", stats.total, `${stats.today} in last 24h`],
           ["Average fit", stats.avg, "out of 10"],
           ["Strong matches", stats.strong, `score ≥ ${settings?.scoreThreshold ?? 7}`],
-          ["Awaiting grade", stats.pending, cv ? "Gemini queue" : "upload your CV"],
+          ["Awaiting grade", stats.pending, cv ? "grades instantly" : "upload your CV"],
           ["Applications sent", stats.applied, "via Gmail"],
         ].map(([label, value, hint]) => (
           <div key={label as string} className="stat glass">
@@ -309,7 +308,7 @@ export default function Dashboard() {
             {integrations &&
               (
                 [
-                  ["Gemini grading", integrations.gemini],
+                  ["CV matching (built-in, no AI)", true],
                   ["France Travail API (OAuth2)", integrations.franceTravail],
                   ["Gmail sending", integrations.gmail],
                   ["Chrome extension token", integrations.extensionToken],
@@ -349,7 +348,7 @@ export default function Dashboard() {
                   <div className="r1">
                     <span>
                       <span className={`dot ${r.ok ? "on" : "off"}`} />
-                      {r.source === "grading" ? "Gemini grading" : r.source === "all" ? "All" : SOURCE_LABELS[r.source]}
+                      {r.source === "grading" ? "CV grading" : r.source === "all" ? "All" : SOURCE_LABELS[r.source]}
                     </span>
                     <span className="muted">{ago(r.at)}</span>
                   </div>
@@ -449,7 +448,7 @@ function JobDrawer({
   const setStatus = (status: JobStatus) => run("status", `/api/jobs/${id}`, { method: "PATCH", body: JSON.stringify({ status }) });
   const regrade = () => run("grade", `/api/jobs/${id}/grade`, { method: "POST" });
   const genLetter = () =>
-    run("letter", `/api/jobs/${id}/letter`, { method: "POST", body: JSON.stringify({ language: lang, extra }) }, () => notify("Cover letter drafted — review it before sending"));
+    run("letter", `/api/jobs/${id}/letter`, { method: "POST", body: JSON.stringify({ language: lang, extra }) }, () => notify("Letter built from your CV — fill in the [bracketed] line and review before sending"));
   const genCv = () => run("cv", `/api/jobs/${id}/cv-suggestions`, { method: "POST" });
   const saveDraft = () =>
     run(
@@ -475,6 +474,7 @@ function JobDrawer({
       },
     ).finally(() => setConfirming(false));
 
+  const hasPlaceholder = /\[(Ajoutez|Add) [^\]]*\]/.test(body);
   const validEmail = /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(to.trim());
   const g = job.grade;
 
@@ -540,14 +540,14 @@ function JobDrawer({
                     <h4 style={{ color: "var(--amber)" }}>Gaps</h4>
                     <ul className="clean">{g.gaps.map((s, i) => <li key={i}>{s}</li>)}</ul>
                   </div>
-                  <div className="muted small">Graded {ago(g.gradedAt)} by {g.model}</div>
+                  <div className="muted small">Graded {ago(g.gradedAt)} · {g.model}</div>
                 </>
               ) : (
                 <div className="section glass muted">{job.gradeError ? `Last attempt failed: ${job.gradeError}` : "Not graded yet."}</div>
               )}
               <div>
                 <button className="btn" onClick={regrade} disabled={!!busy || !hasCv}>
-                  {busy === "grade" ? <Spinner /> : "✦"} {g ? "Re-grade" : "Grade now"} with Gemini
+                  {busy === "grade" ? <Spinner /> : "✦"} {g ? "Re-grade" : "Grade now"}
                 </button>
                 {!hasCv && <span className="muted small" style={{ marginLeft: 10 }}>Upload your CV first</span>}
               </div>
@@ -574,10 +574,10 @@ function JobDrawer({
                     <option value="en">English</option>
                   </select>
                   <button className="btn primary" onClick={genLetter} disabled={!!busy || !hasCv}>
-                    {busy === "letter" ? <Spinner /> : "✦"} {job.coverLetter ? "Regenerate" : "Generate"} tailored letter
+                    {busy === "letter" ? <Spinner /> : "✦"} {job.coverLetter ? "Rebuild" : "Build"} letter from template
                   </button>
                 </div>
-                <input className="input" placeholder="Optional: anything to emphasise (e.g. available from March, mention my Lyon internship)…" value={extra} onChange={(e) => setExtra(e.target.value)} />
+                <input className="input" placeholder="Optional: your sentence on why this company (replaces the [bracketed] placeholder)…" value={extra} onChange={(e) => setExtra(e.target.value)} />
               </div>
               {job.coverLetter || body ? (
                 <div className="section glass" style={{ display: "grid", gap: 10 }}>
@@ -650,9 +650,12 @@ function JobDrawer({
                 <input type="checkbox" checked={attachCv && cvAttachable} disabled={!cvAttachable} onChange={(e) => setAttachCv(e.target.checked)} />
                 Attach my CV {cvAttachable ? "" : "(original file not stored — re-upload a file under 700 KB)"}
               </label>
+              {hasPlaceholder && (
+                <div className="confirm-box">Replace the [bracketed] placeholder in the message with your own sentence before sending.</div>
+              )}
               <div className="row">
                 <button className="btn" onClick={saveDraft} disabled={!!busy}>💾 Save draft</button>
-                <button className="btn primary" disabled={!gmailReady || !validEmail || !subject.trim() || !body.trim() || !!busy} onClick={() => setConfirming(true)}>
+                <button className="btn primary" disabled={!gmailReady || !validEmail || !subject.trim() || !body.trim() || hasPlaceholder || !!busy} onClick={() => setConfirming(true)}>
                   ✉ Review &amp; approve…
                 </button>
               </div>
