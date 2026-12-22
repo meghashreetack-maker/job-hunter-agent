@@ -79,7 +79,7 @@ Then −1.5 to −2.5 if the posting asks for 3+/5+ years and your CV reads as e
 
 1. Upload your CV (PDF or .docx) → every new listing is graded automatically; scores ≥ the threshold are auto-shortlisted.
 2. Open a job → **Fit analysis** (strengths/gaps) → **Cover letter** (built from a template in the posting's language, quoting the most relevant lines of your CV; fill in the one [bracketed] sentence about the company) → **CV updates** (targeted edits + missing ATS keywords).
-3. **Approve & send** → enter the recruiter email → **Review & approve…** → confirm. The server refuses any send without that explicit approval, and won't send twice for the same job unless you confirm a re-send.
+3. **Approve & send** → without Gmail API keys, **Open in Gmail** opens the finished email in your own Gmail, where you attach your CV and press Send. With the optional `GMAIL_*` keys, the app sends it for you: enter the recruiter email → **Review & approve…** → confirm. The server refuses any send without that explicit approval, and won't send twice for the same job unless you confirm a re-send.
 
 ## Layout
 

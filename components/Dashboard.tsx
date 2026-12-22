@@ -380,7 +380,7 @@ export default function Dashboard({ demo }: { demo?: DemoData } = {}) {
               (
                 [
                   ["CV matching (built-in, no AI)", true],
-                  ["Gmail sending", integrations.gmail],
+                  [integrations.gmail ? "Gmail sending" : "Gmail (opens in your Gmail)", true],
                   ["Chrome extension token", integrations.extensionToken],
                   ["Twice-daily cron", integrations.cron],
                   [`Storage: ${integrations.storage === "redis" ? "Upstash Redis" : "local file"}`, integrations.storage === "redis" || process.env.NODE_ENV !== "production"],
@@ -495,6 +495,7 @@ function JobDrawer({
   const [body, setBody] = useState(job.coverLetter?.body || "");
   const [attachCv, setAttachCv] = useState(cvAttachable);
   const [confirming, setConfirming] = useState(false);
+  const [openedGmail, setOpenedGmail] = useState(false);
 
   useEffect(() => {
     setSubject(job.coverLetter?.subject || "");
@@ -566,8 +567,25 @@ function JobDrawer({
       },
     ).finally(() => setConfirming(false));
 
+  /** No API keys needed: opens a prefilled compose window in the user's own Gmail; they attach the CV and press Send there. */
+  const openInGmail = () => {
+    const compose = (text: string) =>
+      `https://mail.google.com/mail/?${new URLSearchParams({ view: "cm", fs: "1", to: to.trim(), su: subject, body: text })}`;
+    let url = compose(body);
+    if (url.length > 7500) {
+      // Gmail rejects very long links: paste the message instead
+      url = compose("");
+      copyText(body).then((ok) =>
+        notify(ok ? "Message copied — paste it into the Gmail window" : "Long message — copy it from here into the Gmail window", !ok),
+      );
+    }
+    window.open(url, "_blank", "noopener,noreferrer");
+    setOpenedGmail(true);
+  };
+
   const hasPlaceholder = /\[(Ajoutez|Add) [^\]]*\]/.test(body);
   const validEmail = /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(to.trim());
+  const readyToSend = validEmail && !!subject.trim() && !!body.trim() && !hasPlaceholder && !busy;
   const g = job.grade;
 
   return (
@@ -724,7 +742,11 @@ function JobDrawer({
                   ✓ Sent to <b>{job.sent.to}</b> {ago(job.sent.sentAt)}{job.sent.attachedCv ? " with CV attached" : ""}.
                 </div>
               )}
-              {!gmailReady && <div className="confirm-box">Gmail isn&apos;t configured yet — add the GMAIL_* environment variables (see README).</div>}
+              {!gmailReady && (
+                <div className="muted small">
+                  “Open in Gmail” prepares the email in your own Gmail. Attach your CV there, check it, and press Send.
+                </div>
+              )}
               <div className="field">
                 <label>Recruiter / application email</label>
                 <input className="input" type="email" placeholder="recrutement@company.com" value={to} onChange={(e) => setTo(e.target.value)} />
@@ -738,18 +760,29 @@ function JobDrawer({
                 <label>Message</label>
                 <textarea className="input" rows={12} value={body} onChange={(e) => setBody(e.target.value)} placeholder="Generate a cover letter first, or write your message here." />
               </div>
-              <label className="row small" style={{ cursor: cvAttachable ? "pointer" : "not-allowed" }}>
-                <input type="checkbox" checked={attachCv && cvAttachable} disabled={!cvAttachable} onChange={(e) => setAttachCv(e.target.checked)} />
-                Attach my CV {cvAttachable ? "" : "(original file not stored — re-upload a file under 700 KB)"}
-              </label>
+              {gmailReady && (
+                <label className="row small" style={{ cursor: cvAttachable ? "pointer" : "not-allowed" }}>
+                  <input type="checkbox" checked={attachCv && cvAttachable} disabled={!cvAttachable} onChange={(e) => setAttachCv(e.target.checked)} />
+                  Attach my CV {cvAttachable ? "" : "(original file not stored — re-upload a file under 700 KB)"}
+                </label>
+              )}
               {hasPlaceholder && (
                 <div className="confirm-box">Replace the [bracketed] placeholder in the message with your own sentence before sending.</div>
               )}
               <div className="row">
                 <button className="btn" onClick={saveDraft} disabled={!!busy}>💾 Save draft</button>
-                <button className="btn primary" disabled={!gmailReady || !validEmail || !subject.trim() || !body.trim() || hasPlaceholder || !!busy} onClick={() => setConfirming(true)}>
-                  ✉ Review &amp; approve…
-                </button>
+                {gmailReady ? (
+                  <button className="btn primary" disabled={!readyToSend} onClick={() => setConfirming(true)}>
+                    ✉ Review &amp; approve…
+                  </button>
+                ) : (
+                  <button className="btn primary" disabled={!readyToSend} onClick={openInGmail}>
+                    ✉ Open in Gmail
+                  </button>
+                )}
+                {openedGmail && job.status !== "applied" && (
+                  <button className="btn" onClick={() => setStatus("applied")} disabled={!!busy}>✓ I sent it — mark as applied</button>
+                )}
               </div>
             </div>
           )}
