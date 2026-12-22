@@ -18,7 +18,7 @@ $("all").onclick = async () => {
 $("opts").onclick = () => chrome.runtime.openOptionsPage();
 $("dash").onclick = async () => {
   const { dashboardUrl } = await chrome.storage.sync.get("dashboardUrl");
-  chrome.tabs.create({ url: dashboardUrl || "http://localhost:3000" });
+  chrome.tabs.create({ url: dashboardUrl || "https://job-hunter-agent-omega.vercel.app" });
 };
 chrome.storage.onChanged.addListener(refresh);
 refresh();

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Job Hunter Bridge",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Collects job listings from your own logged-in browser session (WTTJ, Indeed, HelloWork, Meteojob, LinkedIn) and sends them to your Job Hunter Agent dashboard.",
   "permissions": [
     "alarms",

@@ -1,5 +1,5 @@
 const $ = (id) => document.getElementById(id);
-const DEF = { dashboardUrl: "http://localhost:3000", token: "", times: ["08:30", "18:30"], enrich: 8, maxKeywords: 3 };
+const DEF = { dashboardUrl: "https://job-hunter-agent-omega.vercel.app", token: "", times: ["08:30", "18:30"], enrich: 8, maxKeywords: 3 };
 (async () => {
   const o = { ...DEF, ...(await chrome.storage.sync.get(Object.keys(DEF))) };
   $("dashboardUrl").value = o.dashboardUrl; $("token").value = o.token; $("times").value = o.times.join(", ");

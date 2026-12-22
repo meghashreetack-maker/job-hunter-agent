@@ -1,7 +1,7 @@
 import { SOURCES, sourceForUrl } from "./sources.js";
 
 const DEFAULTS = {
-  dashboardUrl: "http://localhost:3000",
+  dashboardUrl: "https://job-hunter-agent-omega.vercel.app",
   token: "",
   times: ["08:30", "18:30"], // twice a day, local time
   enrich: 8, // full descriptions fetched per source per keyword
@@ -67,44 +67,60 @@ async function extractFromTab(tabId, source, opts) {
 // ---------- runs ----------
 let running = false;
 
+/** Chrome stops an idle MV3 worker after ~30s, and reading one page can take longer: ping an API while working. */
+async function keepAwake(work) {
+  const t = setInterval(() => chrome.runtime.getPlatformInfo(() => {}), 20000);
+  try { return await work(); } finally { clearInterval(t); }
+}
+
 async function setStatus(text) {
   await chrome.storage.local.set({ lastStatus: { text, at: new Date().toISOString() } });
 }
 
-export async function runAll(trigger = "extension") {
+function runAll(trigger = "extension") {
   if (running) return;
   running = true;
+  return keepAwake(() => collectAll(trigger));
+}
+
+async function collectAll(trigger) {
   const summary = [];
   try {
     const opts = await getOpts();
     const cfg = await api("/api/extension/config");
+    await setStatus("Connected — starting collection…");
     const keywords = (cfg.keywords || []).slice(0, opts.maxKeywords);
     for (const [source, def] of Object.entries(SOURCES)) {
       if (cfg.sources && cfg.sources[source] === false) continue;
-      let all = [], status = "ok", message = "";
+      let found = 0, added = 0, note = "";
       for (const kw of keywords) {
         await setStatus(`Collecting ${def.label} — “${kw}”…`);
+        let r = { status: "error", message: "", jobs: [] };
         const tab = await chrome.tabs.create({ url: def.url(kw, cfg.location, cfg.publishedWithinDays || 3), active: false });
         try {
           await waitForLoad(tab.id);
           await sleep(3000);
-          const r = await extractFromTab(tab.id, source, { max: cfg.maxPerSource || 40, enrich: opts.enrich });
-          all = all.concat(r.jobs);
-          if (r.status !== "ok") { status = r.status; message = r.message; }
-          if (r.status === "blocked") break; // don't keep hitting a site that is challenging us
+          r = await extractFromTab(tab.id, source, { max: cfg.maxPerSource || 40, enrich: opts.enrich });
         } catch (e) {
-          status = "error"; message = String(e.message || e);
+          r = { status: "error", message: String(e.message || e), jobs: [] };
         } finally {
           chrome.tabs.remove(tab.id).catch(() => {});
         }
+        // upload after every search, so an interrupted run still keeps what it found
+        try {
+          const res = await api("/api/extension/ingest", {
+            method: "POST",
+            body: JSON.stringify({ source, jobs: r.jobs, status: r.status, message: r.message, trigger }),
+          });
+          found += r.jobs.length; added += res.added;
+        } catch {
+          note = " (upload failed)";
+        }
+        if (r.status === "blocked") { note = " (blocked)"; break; } // don't keep hitting a site that is challenging us
+        if (r.status === "error") note = " (error)";
         await sleep(4000 + Math.random() * 4000);
       }
-      try {
-        const res = await api("/api/extension/ingest", { method: "POST", body: JSON.stringify({ source, jobs: all, status, message, trigger }) });
-        summary.push(`${def.label}: +${res.added}/${all.length}${status === "blocked" ? " (blocked)" : ""}`);
-      } catch (e) {
-        summary.push(`${def.label}: upload failed`);
-      }
+      summary.push(`${def.label}: +${added}/${found}${note}`);
     }
     await setStatus(`Done · ${summary.join(" · ")}`);
     chrome.notifications.create({ type: "basic", iconUrl: "icon.png", title: "Job Hunter", message: summary.join("\n") || "Nothing collected" });
@@ -130,7 +146,7 @@ async function extractCurrentTab() {
 
 chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
   if (msg.type === "runAll") { runAll("manual"); reply({ started: true }); }
-  else if (msg.type === "extractCurrent") { extractCurrentTab().then((t) => reply({ ok: true, text: t }), (e) => reply({ ok: false, text: e.message })); return true; }
+  else if (msg.type === "extractCurrent") { keepAwake(extractCurrentTab).then((t) => reply({ ok: true, text: t }), (e) => reply({ ok: false, text: e.message })); return true; }
   else if (msg.type === "reschedule") { schedule().then(() => reply({ ok: true })); return true; }
   else if (msg.type === "ping") { api("/api/extension/config").then(() => reply({ ok: true }), (e) => reply({ ok: false, text: e.message })); return true; }
 });
