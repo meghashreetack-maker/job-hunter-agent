@@ -36,18 +36,19 @@
     hellowork: {
       link: /\/fr-fr\/emplois\/\d+\.html/,
       card: ["li", "article", "[data-cy='serpCard']"],
-      title: ["h3 p:first-child", "h3", "h2"],
-      company: ["h3 p:nth-child(2)", "[data-cy='companyName']", "[class*='company']"],
+      title: ["h3 > span:first-child", "h3 p:first-child", "h3", "h2"],
+      company: ["h3 > span:nth-child(2)", "h3 p:nth-child(2)", "[data-cy='companyName']", "[class*='company']"],
       location: ["[data-cy='localisationCard']", "[class*='location']"],
       contract: ["[data-cy='contractCard']", "[data-cy='contractTag']"],
     },
     meteojob: {
-      link: /\/(candidat\/offres\/)?offre-d-emploi-[^?#]+/,
-      card: ["li", "article", "[class*='offer-card']", "[class*='OfferCard']"],
+      link: /meteojob\.com\/jobs\/\d+|\/offre-d-emploi-[^?#]+/,
+      card: ["article", "li", "[class*='offer-card']"],
       title: ["h2", "h3", "[class*='title']"],
-      company: ["[class*='company']", "[class*='Company']"],
-      location: ["[class*='location']", "[class*='Location']"],
-      contract: ["[class*='contract']", "[class*='Contract']"],
+      company: ["h2 + p", "[class*='company']"],
+      location: ["span.cc-badge-gray", "[class*='location']"],
+      contract: ["span.cc-badge-gray + span.cc-badge-gray", "[class*='contract']"],
+      salary: ["span.cc-badge-sky"],
     },
     linkedin: {
       link: /\/jobs\/view\/(?:[^/]*-)?\d{6,}/,
@@ -57,6 +58,47 @@
       location: [".artdeco-entity-lockup__caption", ".job-card-container__metadata-item", ".job-search-card__location"],
     },
   };
+
+  // LinkedIn's current results page renders cards as buttons with the job id in an attribute, not as links.
+  const LI_CARD = "[role='button'][componentkey^='job-card-component-ref-']";
+  const liCards = () => [...document.querySelectorAll(LI_CARD)];
+
+  function linkedinJobs(max) {
+    const out = [];
+    const seen = new Set();
+    for (const card of liCards()) {
+      const id = (card.getAttribute("componentkey").match(/(\d{6,})$/) || [])[1];
+      if (!id || seen.has(id)) continue;
+      seen.add(id);
+      const ps = [...card.querySelectorAll("p")];
+      const title = txt(ps[0]?.querySelector("span[aria-hidden='true']")) || txt(ps[0]);
+      if (title.length < 3) continue;
+      out.push({
+        source: "linkedin", title: title.slice(0, 250), company: txt(ps[1]), location: txt(ps[2]), contract: "", salary: "",
+        description: txt(card).slice(0, 1500), url: `https://www.linkedin.com/jobs/view/${id}/`,
+      });
+      if (out.length >= max) break;
+    }
+    return out;
+  }
+
+  /** Open one LinkedIn card and read its description from the side panel. */
+  async function linkedinDetail(url) {
+    const id = url.match(/(\d{6,})/)[1];
+    const card = document.querySelector(`[role='button'][componentkey='job-card-component-ref-${id}']`);
+    if (!card) return null;
+    card.click();
+    for (let i = 0; i < 10; i++) {
+      await sleep(600);
+      if (new URLSearchParams(location.search).get("currentJobId") !== id) continue;
+      const h = [...document.querySelectorAll("h2")].find((e) => /about the job|à propos de l.offre/i.test(txt(e)));
+      let el = h;
+      for (let k = 0; k < 6 && el && (el.innerText || "").length < 200; k++) el = el.parentElement;
+      const d = (el?.innerText || "").replace(/^(about the job|à propos de l.offre[^\n]*)\s*/i, "").trim();
+      if (d.length > 150 && d !== linkedinDetail.last) { linkedinDetail.last = d; return { description: d }; }
+    }
+    return null;
+  }
 
   function looksBlocked() {
     const t = (document.title + " " + txt(document.body).slice(0, 2000)).toLowerCase();
@@ -87,7 +129,7 @@
 
   async function detailFromJsonLd(url) {
     try {
-      const res = await fetch(url, { credentials: "include" });
+      const res = await fetch(url, { credentials: "include", signal: AbortSignal.timeout(12000) });
       if (!res.ok) return null;
       const html = await res.text();
       const doc = new DOMParser().parseFromString(html, "text/html");
@@ -119,14 +161,18 @@
     // wait for listings to render (SPA boards)
     for (let i = 0; i < 20; i++) {
       if ([...document.querySelectorAll("a[href]")].some((a) => cfg.link.test(a.href))) break;
+      if (source === "linkedin" && liCards().length) break;
       await sleep(500);
     }
+    if (source === "wttj" && document.querySelector("[data-testid='jobs-hero-search-input']") && ![...document.querySelectorAll("a[href]")].some((a) => cfg.link.test(a.href)))
+      return { status: "blocked", message: "Welcome to the Jungle only shows results when signed in — sign in there in Chrome, then retry.", jobs: [] };
     if (opts.scroll !== false) await autoScroll(source === "linkedin" ? 10 : 5);
 
     const anchors = [...document.querySelectorAll(cfg.linkSelector || "a[href]")].filter((a) => cfg.link.test(a.href) || (source === "indeed" && a.dataset.jk));
     const seen = new Set();
-    const jobs = [];
-    for (const a of anchors) {
+    const jobs = source === "linkedin" ? linkedinJobs(opts.max || 40) : [];
+    const viaCards = jobs.length > 0;
+    for (const a of viaCards ? [] : anchors) {
       let url = abs(a.getAttribute("href"));
       if (source === "indeed" && a.dataset.jk) url = `https://fr.indeed.com/viewjob?jk=${a.dataset.jk}`;
       const key = url.split("#")[0].replace(/[?&](refId|trackingId|trk|eBP|tk|from)=[^&]*/g, "");
@@ -152,7 +198,7 @@
     // fetched politely one at a time from the same site.
     const enrich = Math.min(jobs.length, opts.enrich ?? 0);
     for (let i = 0; i < enrich; i++) {
-      const d = await detailFromJsonLd(jobs[i].url);
+      const d = await (viaCards ? linkedinDetail(jobs[i].url) : detailFromJsonLd(jobs[i].url));
       if (d) {
         if (d.description) jobs[i].description = d.description.slice(0, 12000);
         if (d.company && !jobs[i].company) jobs[i].company = d.company;

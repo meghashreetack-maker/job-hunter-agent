@@ -56,11 +56,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function extractFromTab(tabId, source, opts) {
   await chrome.scripting.executeScript({ target: { tabId }, files: ["content/extract.js"] });
-  const [{ result }] = await chrome.scripting.executeScript({
+  const run = chrome.scripting.executeScript({
     target: { tabId },
     func: (s, o) => window.__jhExtract(s, o),
     args: [source, opts],
   });
+  let t;
+  const limit = new Promise((_, no) => { t = setTimeout(() => no(new Error("Page took too long to read")), 180000); });
+  const [{ result }] = await Promise.race([run, limit]).finally(() => clearTimeout(t));
   return result || { status: "error", message: "No result", jobs: [] };
 }
 
@@ -87,7 +90,7 @@ async function collectAll(trigger) {
   const summary = [];
   try {
     const opts = await getOpts();
-    const cfg = await api("/api/extension/config");
+    const cfg = await api("/api/extension/config?start=" + chrome.runtime.getManifest().version);
     await setStatus("Connected — starting collection…");
     const keywords = (cfg.keywords || []).slice(0, opts.maxKeywords);
     for (const [source, def] of Object.entries(SOURCES)) {

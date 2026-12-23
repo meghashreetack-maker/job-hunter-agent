@@ -129,6 +129,7 @@ export default function Dashboard({ demo }: { demo?: DemoData } = {}) {
   const [selected, setSelected] = useState<string | null>(null);
   const [showSettings, setShowSettings] = useState(false);
 
+  const lastExt = runs.find((r) => r.trigger === "extension");
   const [q, setQ] = useState("");
   const [source, setSource] = useState<Source | "all">("all");
   const [status, setStatus] = useState<JobStatus | "active" | "all">("active");
@@ -381,7 +382,7 @@ export default function Dashboard({ demo }: { demo?: DemoData } = {}) {
                 [
                   ["CV matching (built-in, no AI)", true],
                   [integrations.gmail ? "Gmail sending" : "Gmail (opens in your Gmail)", true],
-                  ["Chrome extension token", integrations.extensionToken],
+                  [lastExt ? `Chrome extension (last seen ${new Date(lastExt.at).toLocaleString()})` : "Chrome extension (no run received yet)", !!lastExt || !!demo],
                   ["Twice-daily cron", integrations.cron],
                   [`Storage: ${integrations.storage === "redis" ? "Upstash Redis" : "local file"}`, integrations.storage === "redis" || process.env.NODE_ENV !== "production"],
                 ] as [string, boolean][]

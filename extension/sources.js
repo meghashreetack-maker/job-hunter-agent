@@ -20,7 +20,7 @@ export const SOURCES = {
   meteojob: {
     label: "Meteojob",
     url: (q, loc) =>
-      `https://www.meteojob.com/jobsearch/offers?what=${encodeURIComponent(q)}` + (loc ? `&where=${encodeURIComponent(loc)}` : ""),
+      `https://www.meteojob.com/jobs?what=${encodeURIComponent(q)}` + (loc ? `&where=${encodeURIComponent(loc)}` : ""),
   },
   linkedin: {
     label: "LinkedIn",
